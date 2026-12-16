@@ -4,8 +4,11 @@ import {
   buildTimeline,
   childAllowanceTotal,
   childYearCost,
+  currentSchoolYear,
   formatManYen,
+  formatThousandYen,
   indexLabel,
+  peakPlan,
   peakYear,
   type SchoolChoice,
   schoolYearIndex,
@@ -50,6 +53,40 @@ describe("buildTimeline", () => {
   });
 });
 
+describe("peakPlan", () => {
+  const allPrivate: SchoolChoice = { elementary: "private", junior: "private", high: "private" };
+
+  it("これから・2人・4歳差・全部私立なら、11年後に月 約1万6千円", () => {
+    const plan = peakPlan(buildTimeline([0, 4], allPrivate));
+    assert.deepEqual(plan, { yearsToPeak: 11, monthly: 16_000 });
+    assert.equal(formatThousandYen(plan?.monthly ?? 0), "1万6千円");
+  });
+
+  it("（山の年 − 1年あたりの平均）÷ 山までの月数を千円単位に丸める", () => {
+    const timeline = buildTimeline([0, 3], allPublic);
+    const peak = peakYear(timeline);
+    assert.ok(peak);
+    const average = sumTotal(timeline) / timeline.length;
+    const expected = Math.round((peak.total - average) / (peak.year * 12) / 1_000) * 1_000;
+    assert.equal(peakPlan(timeline)?.monthly, expected);
+  });
+
+  it("子どもがいる家庭は、いまの年から数える", () => {
+    const timeline = buildTimeline([0, 3], allPublic).filter((item) => item.year >= 10);
+    assert.equal(peakPlan(timeline, 10)?.yearsToPeak, (peakYear(timeline)?.year ?? 0) - 10);
+  });
+
+  it("今年が山なら割り算をしない", () => {
+    const timeline = buildTimeline([0], allPublic).filter((item) => item.year >= 17);
+    assert.equal(peakYear(timeline)?.year, 17);
+    assert.deepEqual(peakPlan(timeline, 17), { yearsToPeak: 0, monthly: null });
+  });
+
+  it("期間がなければ null", () => {
+    assert.equal(peakPlan([]), null);
+  });
+});
+
 describe("childAllowanceTotal", () => {
   it("1人なら240万円、2人ならその2倍", () => {
     assert.equal(childAllowanceTotal([0]), 2_400_000);
@@ -81,6 +118,11 @@ describe("schoolYearIndex", () => {
     assert.equal(schoolYearIndex("2019-05-01", new Date(2026, 3, 1)), 7);
   });
 
+  it("年度は4月はじまり", () => {
+    assert.equal(currentSchoolYear(new Date(2027, 2, 31)), 2026);
+    assert.equal(currentSchoolYear(new Date(2027, 3, 1)), 2027);
+  });
+
   it("未来や不正な日付は null", () => {
     assert.equal(schoolYearIndex("2027-01-01", now), null);
     assert.equal(schoolYearIndex("2026-02-31", now), null);
@@ -101,5 +143,8 @@ describe("表示", () => {
     ]);
     assert.equal(formatManYen(45_166_656), "4,520万円");
     assert.equal(formatManYen(1_290_436), "129万円");
+    assert.equal(formatThousandYen(8_000), "8千円");
+    assert.equal(formatThousandYen(20_000), "2万円");
+    assert.equal(formatThousandYen(123_000), "12万3千円");
   });
 });

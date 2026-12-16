@@ -70,3 +70,33 @@ export function parseProfile(raw: string | null): RoadmapProfile | null {
     return null;
   }
 }
+
+/** 結果画面で使う条件。共有リンクから開いたときは年収と誕生日を持たない */
+export type RoadmapScenario = {
+  situation: FamilySituation;
+  /** 1人目を0とした学年差 */
+  offsets: number[];
+  /** いまが1人目の誕生から何年目か。これから・妊娠中は null */
+  nowYear: number | null;
+  ageGap: number;
+  dualIncome: boolean;
+  schools: SchoolChoice;
+  /** 共有リンクから開いたときは null（年収を使う表示は隠す） */
+  incomeMan: number | null;
+};
+
+export function scenarioFromProfile(
+  profile: RoadmapProfile,
+  now: Date = new Date()
+): RoadmapScenario {
+  const { offsets, nowYear } = childPlan(profile, now);
+  return {
+    situation: profile.situation,
+    offsets,
+    nowYear,
+    ageGap: profile.ageGap,
+    dualIncome: profile.dualIncome,
+    schools: profile.schools,
+    incomeMan: profile.incomeMan
+  };
+}

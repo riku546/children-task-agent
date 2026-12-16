@@ -154,11 +154,3 @@ export function stageAt(index: number): RoadmapStage | null {
 export function visibleItems(items: StageItem[], dualIncome: boolean): StageItem[] {
   return items.filter((item) => dualIncome || !item.dualIncomeOnly);
 }
-
-export const talkTopics: { id: string; text: string; dualIncomeOnly?: boolean }[] = [
-  { id: "leave", text: "育休はだれが何か月とる？" },
-  { id: "pickup", text: "急な呼び出しはどちらが行く？", dualIncomeOnly: true },
-  { id: "grade1", text: "小1の朝と放課後はどう分ける？" },
-  { id: "school", text: "中学・高校は公立？私立？" },
-  { id: "saving", text: "山の年に向けて、毎月いくら貯める？" }
-];

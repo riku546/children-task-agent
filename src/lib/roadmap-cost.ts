@@ -83,6 +83,28 @@ export function sumTotal(timeline: TimelineYear[]): number {
   return timeline.reduce((sum, item) => sum + item.total, 0);
 }
 
+export type PeakPlan = {
+  /** いまから山の年までの年数。0 なら今年が山 */
+  yearsToPeak: number;
+  /** 山の年に平均より多くかかる分を、山までに毎月準備する額（千円単位）。今年が山なら null */
+  monthly: number | null;
+};
+
+/**
+ * 費用の山に向けた準備の目安。
+ * （山の年の費用 − 表示期間の1年あたりの平均）÷ 山までの月数 を千円単位に丸める。
+ * fromYear は「いま」が1人目の誕生から何年目か。これからの家庭は 0（生まれた年から数える）。
+ */
+export function peakPlan(timeline: TimelineYear[], fromYear = 0): PeakPlan | null {
+  const peak = peakYear(timeline);
+  if (!peak) return null;
+  const yearsToPeak = Math.max(0, peak.year - fromYear);
+  if (yearsToPeak === 0) return { yearsToPeak, monthly: null };
+  const average = sumTotal(timeline) / timeline.length;
+  const extra = Math.max(0, peak.total - average);
+  return { yearsToPeak, monthly: Math.round(extra / (yearsToPeak * 12) / 1_000) * 1_000 };
+}
+
 /**
  * 児童手当の総額の概算（2024年10月からの制度）。
  * 年度の真ん中で生まれたとして計算する。第3子以降は、上の子が22歳になる年度末まで数える。
@@ -124,8 +146,12 @@ export function schoolYearIndex(birthDate: string, now: Date = new Date()): numb
   if (birth.getTime() > now.getTime()) return null;
   const isEarlyBorn = month < 4 || (month === 4 && day === 1);
   const cohort = isEarlyBorn ? year - 1 : year;
-  const current = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-  return Math.max(0, current - cohort);
+  return Math.max(0, currentSchoolYear(now) - cohort);
+}
+
+/** 4月はじまりの年度。2027年3月は2026年度 */
+export function currentSchoolYear(now: Date = new Date()): number {
+  return now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
 }
 
 export function indexLabel(index: number): string {
@@ -135,6 +161,15 @@ export function indexLabel(index: number): string {
   if (index < HIGH_INDEX) return `中${index - JUNIOR_INDEX + 1}`;
   if (index < CHILD_YEARS) return `高${index - HIGH_INDEX + 1}`;
   return "高校卒業後";
+}
+
+/** 千円単位の金額を「1万6千円」のように表す */
+export function formatThousandYen(yen: number): string {
+  const thousands = Math.round(yen / 1_000);
+  const man = Math.floor(thousands / 10);
+  const sen = thousands % 10;
+  if (man === 0) return `${sen}千円`;
+  return `${man.toLocaleString("ja-JP")}万${sen === 0 ? "" : `${sen}千`}円`;
 }
 
 export function formatManYen(yen: number): string {

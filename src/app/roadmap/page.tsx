@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { ChoiceGroup } from "@/components/roadmap/ChoiceGroup";
@@ -12,19 +12,34 @@ import {
   buildTimeline,
   childAllowanceTotal,
   formatManYen,
+  peakPlan,
   peakYear,
+  type SchoolChoice,
   type SchoolKind,
   type SchoolLevel,
   schoolLevelAt,
   sumTotal
 } from "@/lib/roadmap-cost";
 import {
-  childPlan,
+  defaultAnswers,
+  parseAnswers,
+  ROADMAP_ANSWERS_STORAGE_KEY,
+  type RoadmapAnswers
+} from "@/lib/roadmap-decisions";
+import {
   defaultProfile,
   parseProfile,
   ROADMAP_STORAGE_KEY,
-  type RoadmapProfile
+  type RoadmapProfile,
+  type RoadmapScenario,
+  scenarioFromProfile
 } from "@/lib/roadmap-profile";
+import {
+  decodeShare,
+  encodeShare,
+  SHARE_HASH_PREFIX,
+  type SharedRoadmap
+} from "@/lib/roadmap-share";
 import { stageAt } from "@/lib/roadmap-stages";
 
 const schoolLevels: { level: SchoolLevel; label: string }[] = [
@@ -37,28 +52,104 @@ const schoolKinds: { value: SchoolKind; label: string }[] = [
   { value: "private", label: "私立" }
 ];
 
+type View = "loading" | "setup" | "result" | "shared";
+
+function writeStorage(key: string, value: unknown) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // 保存できなくても、この画面の表示は続ける
+  }
+}
+
+function clearShareHash() {
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+}
+
 export default function RoadmapPage() {
   const [profile, setProfile] = useState(defaultProfile);
-  const [view, setView] = useState<"loading" | "setup" | "result">("loading");
+  const [answers, setAnswers] = useState(defaultAnswers);
+  const [shared, setShared] = useState<SharedRoadmap | null>(null);
+  const [view, setView] = useState<View>("loading");
 
-  useEffect(() => {
+  /** 共有リンクなら相手の内容を、そうでなければこの端末に保存した内容を出す */
+  const load = useCallback(() => {
     let saved: RoadmapProfile | null = null;
+    let savedAnswers = defaultAnswers;
     try {
       saved = parseProfile(window.localStorage.getItem(ROADMAP_STORAGE_KEY));
+      savedAnswers = parseAnswers(window.localStorage.getItem(ROADMAP_ANSWERS_STORAGE_KEY));
     } catch {
       // 保存が使えない端末でも、入力からはじめれば使える
     }
     if (saved) setProfile(saved);
+    setAnswers(savedAnswers);
+
+    const hash = window.location.hash;
+    if (hash.startsWith(SHARE_HASH_PREFIX)) {
+      const received = decodeShare(hash);
+      setShared(received);
+      if (received) {
+        setView("shared");
+        return;
+      }
+      // 壊れたリンクは使わず、通常の入力画面にする
+      clearShareHash();
+      setView("setup");
+      return;
+    }
+    setShared(null);
     setView(saved ? "result" : "setup");
   }, []);
 
-  function save(next: RoadmapProfile) {
+  useEffect(() => {
+    load();
+    window.addEventListener("hashchange", load);
+    return () => window.removeEventListener("hashchange", load);
+  }, [load]);
+
+  const ownScenario = useMemo(() => scenarioFromProfile(profile), [profile]);
+
+  function saveProfile(next: RoadmapProfile) {
     setProfile(next);
-    try {
-      window.localStorage.setItem(ROADMAP_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // 保存できなくても、この画面の表示は続ける
-    }
+    writeStorage(ROADMAP_STORAGE_KEY, next);
+  }
+
+  function saveAnswers(next: RoadmapAnswers) {
+    setAnswers(next);
+    writeStorage(ROADMAP_ANSWERS_STORAGE_KEY, next);
+  }
+
+  if (view === "shared" && shared) {
+    // 相手から届いた内容は、この端末の保存を上書きしない
+    return (
+      <RoadmapResult
+        scenario={shared.scenario}
+        answers={shared.answers}
+        onScenarioChange={(patch) =>
+          setShared({ ...shared, scenario: applyPatch(shared.scenario, patch) })
+        }
+        onAnswersChange={(next) => setShared({ ...shared, answers: next })}
+        notice={
+          <p className="mt-6 rounded-md bg-zinc-100 px-3 py-2.5 text-sm leading-relaxed text-zinc-700">
+            相手から届いたロードマップです。年収を使う表示は出していません。この画面で変えた内容は、この端末に保存されません。
+          </p>
+        }
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              clearShareHash();
+              load();
+              window.scrollTo({ top: 0 });
+            }}
+            className="button-secondary border border-zinc-300"
+          >
+            自分の条件で見る
+          </button>
+        }
+      />
+    );
   }
 
   if (view !== "result") {
@@ -72,7 +163,7 @@ export default function RoadmapPage() {
           <RoadmapSetup
             initial={profile}
             onSubmit={(next) => {
-              save(next);
+              saveProfile(next);
               setView("result");
               window.scrollTo({ top: 0 });
             }}
@@ -82,21 +173,59 @@ export default function RoadmapPage() {
     );
   }
 
-  return <RoadmapResult profile={profile} onChange={save} onEdit={() => setView("setup")} />;
+  return (
+    <RoadmapResult
+      scenario={ownScenario}
+      answers={answers}
+      onScenarioChange={(patch) => saveProfile({ ...profile, ...patch })}
+      onAnswersChange={saveAnswers}
+      actions={
+        <button
+          type="button"
+          onClick={() => setView("setup")}
+          className="button-secondary border border-zinc-300"
+        >
+          条件を変える
+        </button>
+      }
+    />
+  );
+}
+
+type ScenarioPatch = { schools?: SchoolChoice; ageGap?: number };
+
+/** 共有リンクから開いた画面で、学校や年の差を変えたときの条件 */
+function applyPatch(scenario: RoadmapScenario, patch: ScenarioPatch): RoadmapScenario {
+  const next = { ...scenario, ...patch };
+  const { ageGap } = patch;
+  if (ageGap !== undefined && scenario.situation !== "parent") {
+    next.offsets = scenario.offsets.map((_, i) => i * ageGap);
+  }
+  return next;
 }
 
 type ResultProps = {
-  profile: RoadmapProfile;
-  onChange: (profile: RoadmapProfile) => void;
-  onEdit: () => void;
+  scenario: RoadmapScenario;
+  answers: RoadmapAnswers;
+  onScenarioChange: (patch: ScenarioPatch) => void;
+  onAnswersChange: (answers: RoadmapAnswers) => void;
+  actions: React.ReactNode;
+  notice?: React.ReactNode;
 };
 
-function RoadmapResult({ profile, onChange, onEdit }: ResultProps) {
-  const isParent = profile.situation === "parent";
-  const { offsets, nowYear } = useMemo(() => childPlan(profile), [profile]);
+function RoadmapResult({
+  scenario,
+  answers,
+  onScenarioChange,
+  onAnswersChange,
+  actions,
+  notice
+}: ResultProps) {
+  const isParent = scenario.situation === "parent";
+  const { offsets, nowYear } = scenario;
   const timeline = useMemo(
-    () => buildTimeline(offsets, profile.schools),
-    [offsets, profile.schools]
+    () => buildTimeline(offsets, scenario.schools),
+    [offsets, scenario.schools]
   );
   // 子どもがいる家庭には、過ぎた年を除いた「これからの分」を見せる
   const upcoming = timeline.filter((item) => item.year >= (nowYear ?? 0));
@@ -120,16 +249,10 @@ function RoadmapResult({ profile, onChange, onEdit }: ResultProps) {
     });
   }
 
-  const editButton = (
-    <button type="button" onClick={onEdit} className="button-secondary border border-zinc-300">
-      条件を変える
-    </button>
-  );
-
   if (!peak) {
     return (
       <PageShell width="narrow">
-        <PageHeader title="うちの18年" actions={editButton} />
+        <PageHeader title="うちの18年" actions={actions} />
         <p className="mt-6 text-sm text-zinc-700">
           このロードマップは高校卒業までが対象です。お子さんの誕生日を確認してください。
         </p>
@@ -139,15 +262,18 @@ function RoadmapResult({ profile, onChange, onEdit }: ResultProps) {
 
   const total = sumTotal(upcoming);
   const period = isParent ? "これから高校卒業まで" : "生まれてから高校卒業まで";
+  const plan = peakPlan(upcoming, nowYear ?? 0);
+  const income = scenario.incomeMan === null ? "" : `世帯年収${scenario.incomeMan}万円・`;
   const shareText = `子育てロードマップで見てみたよ。\n子ども${offsets.length}人で、${period}に約${formatManYen(total)}（預貯金は別）。一番かかる年は約${formatManYen(peak.total)}。`;
 
   return (
     <PageShell width="narrow">
       <PageHeader
         title="うちの18年"
-        description={`子ども${offsets.length}人・世帯年収${profile.incomeMan}万円・${profile.dualIncome ? "共働き" : "働き手は1人"}`}
-        actions={editButton}
+        description={`子ども${offsets.length}人・${income}${scenario.dualIncome ? "共働き" : "働き手は1人"}`}
+        actions={actions}
       />
+      {notice}
 
       <section className="mt-8">
         <h2 className="text-lg font-bold text-zinc-950">いくらかかる？</h2>
@@ -159,11 +285,11 @@ function RoadmapResult({ profile, onChange, onEdit }: ResultProps) {
           <CostChart timeline={upcoming} nowYear={nowYear} />
         </div>
         <div className="mt-6 space-y-4">
-          {!isParent && profile.childCount > 1 ? (
+          {!isParent && offsets.length > 1 ? (
             <ChoiceGroup
               legend="きょうだいの年の差"
-              value={profile.ageGap}
-              onChange={(ageGap) => onChange({ ...profile, ageGap })}
+              value={scenario.ageGap}
+              onChange={(ageGap) => onScenarioChange({ ageGap })}
               options={[1, 2, 3, 4].map((gap) => ({ value: gap, label: `${gap}歳` }))}
             />
           ) : null}
@@ -175,9 +301,9 @@ function RoadmapResult({ profile, onChange, onEdit }: ResultProps) {
               <ChoiceGroup
                 legend={label}
                 hideLegend
-                value={profile.schools[level]}
+                value={scenario.schools[level]}
                 onChange={(kind) =>
-                  onChange({ ...profile, schools: { ...profile.schools, [level]: kind } })
+                  onScenarioChange({ schools: { ...scenario.schools, [level]: kind } })
                 }
                 options={schoolKinds}
               />
@@ -192,22 +318,29 @@ function RoadmapResult({ profile, onChange, onEdit }: ResultProps) {
           金額は子ども1人あたりの1年分です。時期を開くと、手続きや分担も見られます。
         </p>
         <StageList
-          schools={profile.schools}
-          dualIncome={profile.dualIncome}
+          schools={scenario.schools}
+          dualIncome={scenario.dualIncome}
           currentStages={currentStages}
         />
       </section>
 
       <section className="mt-12">
         <h2 className="text-lg font-bold text-zinc-950">どう備える？</h2>
-        <PreparePanel
-          monthlyAverage={total / upcoming.length / 12}
-          peakTotal={peak.total}
-          allowance={childAllowanceTotal(offsets, nowYear ?? 0)}
-          incomeMan={profile.incomeMan}
-          dualIncome={profile.dualIncome}
-          shareText={shareText}
-        />
+        {plan ? (
+          <PreparePanel
+            isParent={isParent}
+            plan={plan}
+            monthlyAverage={total / upcoming.length / 12}
+            peakTotal={peak.total}
+            allowance={childAllowanceTotal(offsets, nowYear ?? 0)}
+            incomeMan={scenario.incomeMan}
+            dualIncome={scenario.dualIncome}
+            answers={answers}
+            onAnswersChange={onAnswersChange}
+            shareText={shareText}
+            shareUrl={() => `${window.location.origin}/roadmap${encodeShare(scenario, answers)}`}
+          />
+        ) : null}
       </section>
 
       <footer className="mt-12 border-t border-zinc-200 pt-4 text-xs leading-relaxed text-zinc-600">
