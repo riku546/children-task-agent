@@ -1,0 +1,143 @@
+/**
+ * 子育てロードマップの費用試算。
+ * - 生活費と未就学の保育・教育費: 国立成育医療研究センター 2024年調査（第一子の平均。預貯金・保険は除く）
+ * - 小学校〜高校の学習費: 文部科学省 令和5年度子供の学習費調査（2026年1月訂正後）
+ * どちらも全国平均の目安で、支援制度による減額は含まない。
+ */
+
+export type SchoolKind = "public" | "private";
+export type SchoolLevel = "elementary" | "junior" | "high";
+export type SchoolChoice = Record<SchoolLevel, SchoolKind>;
+
+/** 0〜6歳（未就学）と小1〜高3。添字は学年の年度差と同じ（小1 = 7、高3 = 18） */
+export const CHILD_YEARS = 19;
+export const FIRST_GRADE_INDEX = 7;
+export const JUNIOR_INDEX = 13;
+export const HIGH_INDEX = 16;
+
+/** 衣類・食費・生活用品・医療・携帯・おこづかい・お祝い行事・レジャーの合計（円/年） */
+const LIVING_COST = [
+  566_883, 763_897, 593_509, 747_612, 674_365, 654_337, 698_298, 860_246, 782_054, 879_873, 772_987,
+  854_950, 768_694, 966_891, 1_039_160, 940_324, 1_154_103, 1_167_881, 1_062_130
+];
+
+/** 保育費・学校外教育費・学校外活動費の合計（未就学、円/年） */
+const PRESCHOOL_COST = [19_026, 76_106, 115_958, 174_893, 170_621, 140_532, 197_411];
+
+/** 小学生の保育費。学童など、学習費調査に含まれない分（円/年） */
+const AFTER_SCHOOL_CARE_COST = [63_591, 21_678, 16_926, 12_198, 5_877, 2_275];
+
+const SCHOOL_COST: Record<SchoolLevel, Record<SchoolKind, number>> = {
+  elementary: { public: 366_599, private: 1_741_516 },
+  junior: { public: 542_450, private: 1_560_359 },
+  high: { public: 596_954, private: 1_179_261 }
+};
+
+export function schoolLevelAt(index: number): SchoolLevel | null {
+  if (index < FIRST_GRADE_INDEX || index >= CHILD_YEARS) return null;
+  if (index < JUNIOR_INDEX) return "elementary";
+  if (index < HIGH_INDEX) return "junior";
+  return "high";
+}
+
+/** 子ども1人の1年分の費用。範囲外（生まれる前・高校卒業後）は0 */
+export function childYearCost(index: number, schools: SchoolChoice): number {
+  if (!Number.isInteger(index) || index < 0 || index >= CHILD_YEARS) return 0;
+  const level = schoolLevelAt(index);
+  if (!level) return LIVING_COST[index] + PRESCHOOL_COST[index];
+  const afterSchool = AFTER_SCHOOL_CARE_COST[index - FIRST_GRADE_INDEX] ?? 0;
+  return LIVING_COST[index] + afterSchool + SCHOOL_COST[level][schools[level]];
+}
+
+export type TimelineYear = {
+  /** 1人目が生まれてからの年数 */
+  year: number;
+  /** 子どもごとの学年の添字。範囲外は null */
+  childIndexes: (number | null)[];
+  costs: number[];
+  total: number;
+};
+
+/** offsets は1人目を0としたときの学年差。例: 3歳差のきょうだいは [0, 3] */
+export function buildTimeline(offsets: number[], schools: SchoolChoice): TimelineYear[] {
+  if (offsets.length === 0) return [];
+  const length = CHILD_YEARS + Math.max(...offsets);
+  return Array.from({ length }, (_, year) => {
+    const childIndexes = offsets.map((offset) => {
+      const index = year - offset;
+      return index >= 0 && index < CHILD_YEARS ? index : null;
+    });
+    const costs = childIndexes.map((index) => (index === null ? 0 : childYearCost(index, schools)));
+    return { year, childIndexes, costs, total: costs.reduce((sum, cost) => sum + cost, 0) };
+  });
+}
+
+export function peakYear(timeline: TimelineYear[]): TimelineYear | null {
+  return timeline.reduce<TimelineYear | null>(
+    (peak, item) => (!peak || item.total > peak.total ? item : peak),
+    null
+  );
+}
+
+export function sumTotal(timeline: TimelineYear[]): number {
+  return timeline.reduce((sum, item) => sum + item.total, 0);
+}
+
+/**
+ * 児童手当の総額の概算（2024年10月からの制度）。
+ * 年度の真ん中で生まれたとして計算する。第3子以降は、上の子が22歳になる年度末まで数える。
+ */
+export function childAllowanceTotal(offsets: number[], fromYear = 0): number {
+  const sorted = [...offsets].sort((a, b) => a - b);
+  let total = 0;
+  sorted.forEach((offset, order) => {
+    for (let index = 0; index < CHILD_YEARS; index += 1) {
+      const year = offset + index;
+      if (year < fromYear) continue;
+      const olderCount = sorted.slice(0, order).filter((older) => year - older <= 22).length;
+      if (olderCount >= 2) {
+        total += 30_000 * (index === 0 ? 6 : 12);
+      } else if (index === 0) {
+        total += 15_000 * 6;
+      } else if (index < 3) {
+        total += 15_000 * 12;
+      } else if (index === 3) {
+        total += 15_000 * 6 + 10_000 * 6;
+      } else {
+        total += 10_000 * 12;
+      }
+    }
+  });
+  return total;
+}
+
+/**
+ * 誕生日から、生まれた年度を0とした年度の差を返す。4月1日生まれは前の学年に入る。
+ * 生まれる前や不正な日付は null。
+ */
+export function schoolYearIndex(birthDate: string, now: Date = new Date()): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDate);
+  if (!match) return null;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const birth = new Date(year, month - 1, day);
+  if (birth.getMonth() !== month - 1 || birth.getDate() !== day) return null;
+  if (birth.getTime() > now.getTime()) return null;
+  const isEarlyBorn = month < 4 || (month === 4 && day === 1);
+  const cohort = isEarlyBorn ? year - 1 : year;
+  const current = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  return Math.max(0, current - cohort);
+}
+
+export function indexLabel(index: number): string {
+  if (index < 0) return "誕生前";
+  if (index < FIRST_GRADE_INDEX) return `${index}歳`;
+  if (index < JUNIOR_INDEX) return `小${index - FIRST_GRADE_INDEX + 1}`;
+  if (index < HIGH_INDEX) return `中${index - JUNIOR_INDEX + 1}`;
+  if (index < CHILD_YEARS) return `高${index - HIGH_INDEX + 1}`;
+  return "高校卒業後";
+}
+
+export function formatManYen(yen: number): string {
+  const man = Math.round(yen / 10_000);
+  return `${(man >= 1_000 ? Math.round(man / 10) * 10 : man).toLocaleString("ja-JP")}万円`;
+}
