@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DecisionList } from "@/components/roadmap/DecisionList";
 import { formatManYen, formatThousandYen, type PeakPlan } from "@/lib/roadmap-cost";
 import {
@@ -21,6 +21,8 @@ type Props = {
   dualIncome: boolean;
   answers: RoadmapAnswers;
   onAnswersChange: (answers: RoadmapAnswers) => void;
+  /** 共有リンクから開いたときだけ渡す。答えをこの端末に保存する */
+  sharedSave?: { hasOwnAnswers: boolean; onSave: () => void };
   shareText: string;
   /** 押した時点の条件と答えで共有リンクを作る */
   shareUrl: () => string;
@@ -33,7 +35,24 @@ function peakHeadline(isParent: boolean, years: number) {
 
 export function PreparePanel(props: Props) {
   const [message, setMessage] = useState("");
-  const { plan } = props;
+  const [saveState, setSaveState] = useState<"idle" | "confirm" | "saved">("idle");
+  const { plan, sharedSave } = props;
+
+  // 答えを変えたら、「保存しました」や確認は出し直す
+  useEffect(() => {
+    void props.answers;
+    setSaveState("idle");
+  }, [props.answers]);
+
+  function save(confirmed: boolean) {
+    if (!sharedSave) return;
+    if (sharedSave.hasOwnAnswers && !confirmed) {
+      setSaveState("confirm");
+      return;
+    }
+    sharedSave.onSave();
+    setSaveState("saved");
+  }
 
   async function share() {
     const progress = decisionProgress(props.answers, props.dualIncome);
@@ -115,8 +134,50 @@ export function PreparePanel(props: Props) {
         dualIncome={props.dualIncome}
         onChange={props.onAnswersChange}
       />
+      {sharedSave ? (
+        <div className="space-y-2">
+          {saveState === "confirm" ? (
+            <div
+              role="alertdialog"
+              aria-labelledby="overwrite-answers"
+              className="rounded-md border border-zinc-300 p-3"
+            >
+              <p id="overwrite-answers" className="text-sm leading-relaxed text-zinc-800">
+                この端末には、すでに自分の答えが保存されています。届いた答えで上書きしますか？
+              </p>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => save(true)}
+                  className="button-primary min-h-11 flex-1"
+                >
+                  上書きして保存
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSaveState("idle")}
+                  className="button-secondary min-h-11 flex-1 border border-zinc-300"
+                >
+                  やめる
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => save(false)}
+              className="button-secondary min-h-12 w-full border border-zinc-300 text-base"
+            >
+              この答えを保存する
+            </button>
+          )}
+          <p role="status" className="text-sm font-semibold text-emerald-700">
+            {saveState === "saved" ? "保存しました" : ""}
+          </p>
+        </div>
+      ) : null}
       <button type="button" onClick={share} className="button-primary min-h-12 w-full text-base">
-        相手に送って話す
+        {sharedSave ? "答えを相手に返す" : "相手に送って話す"}
       </button>
       <p className="text-xs leading-relaxed text-zinc-600">
         リンクには年収と誕生日は入りません。条件と答えはリンクの中だけに入り、サーバーには送られません。

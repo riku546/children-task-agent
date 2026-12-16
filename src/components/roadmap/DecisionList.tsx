@@ -112,6 +112,20 @@ export function DecisionList({ answers, dualIncome, onChange }: Props) {
 const MIN_SAVING = 1_000;
 const MAX_SAVING = 10_000_000;
 
+/** 入力した貯金額が使えない理由。空欄や使える金額なら "" */
+function savingError(input: string) {
+  if (input.trim() === "") return "";
+  const amount = Number(input);
+  if (!Number.isInteger(amount)) return "円単位の整数で入力してください";
+  if (amount < MIN_SAVING) return "1,000円以上で入力してください";
+  if (amount > MAX_SAVING) return "1,000万円以下で入力してください";
+  return "";
+}
+
+function toAmount(input: string) {
+  return input.trim() !== "" && savingError(input) === "" ? Number(input) : null;
+}
+
 function SavingChoice({
   legend,
   value,
@@ -123,11 +137,7 @@ function SavingChoice({
 }) {
   const [entering, setEntering] = useState(value !== null);
   const [text, setText] = useState(value === null ? "" : String(value));
-
-  function toAmount(input: string) {
-    const amount = Number(input);
-    return Number.isInteger(amount) && amount >= MIN_SAVING && amount <= MAX_SAVING ? amount : null;
-  }
+  const error = entering ? savingError(text) : "";
 
   return (
     <div>
@@ -144,24 +154,37 @@ function SavingChoice({
         ]}
       />
       {entering ? (
-        <label className="mt-2 flex items-center gap-2 text-sm text-zinc-800">
-          月
-          <input
-            type="number"
-            inputMode="numeric"
-            min={MIN_SAVING}
-            max={MAX_SAVING}
-            step={1_000}
-            placeholder="20000"
-            className="field min-h-11 max-w-40"
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              onChange(toAmount(event.target.value));
-            }}
-          />
-          円
-        </label>
+        <>
+          <label className="mt-2 flex items-center gap-2 text-sm text-zinc-800">
+            月
+            <input
+              type="number"
+              inputMode="numeric"
+              min={MIN_SAVING}
+              max={MAX_SAVING}
+              step={1_000}
+              placeholder="20000"
+              className="field min-h-11 max-w-40"
+              value={text}
+              aria-invalid={error !== ""}
+              aria-describedby={error ? "saving-error" : undefined}
+              onChange={(event) => {
+                setText(event.target.value);
+                onChange(toAmount(event.target.value));
+              }}
+            />
+            円
+          </label>
+          {error ? (
+            <p
+              id="saving-error"
+              role="alert"
+              className="mt-1.5 text-sm font-semibold text-rose-700"
+            >
+              {error}
+            </p>
+          ) : null}
+        </>
       ) : null}
     </div>
   );

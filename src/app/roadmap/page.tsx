@@ -21,7 +21,9 @@ import {
   sumTotal
 } from "@/lib/roadmap-cost";
 import {
+  decisions,
   defaultAnswers,
+  isDecided,
   parseAnswers,
   ROADMAP_ANSWERS_STORAGE_KEY,
   type RoadmapAnswers
@@ -71,6 +73,8 @@ export default function RoadmapPage() {
   const [answers, setAnswers] = useState(defaultAnswers);
   const [shared, setShared] = useState<SharedRoadmap | null>(null);
   const [view, setView] = useState<View>("loading");
+  /** 読み込み直すたびに進める。結果画面を作り直し、入力途中の値を前の画面から持ち越さない */
+  const [loadId, setLoadId] = useState(0);
 
   /** 共有リンクなら相手の内容を、そうでなければこの端末に保存した内容を出す */
   const load = useCallback(() => {
@@ -84,6 +88,7 @@ export default function RoadmapPage() {
     }
     if (saved) setProfile(saved);
     setAnswers(savedAnswers);
+    setLoadId((id) => id + 1);
 
     const hash = window.location.hash;
     if (hash.startsWith(SHARE_HASH_PREFIX)) {
@@ -121,18 +126,23 @@ export default function RoadmapPage() {
   }
 
   if (view === "shared" && shared) {
-    // 相手から届いた内容は、この端末の保存を上書きしない
+    // 相手から届いた内容は、「この答えを保存する」を押したときだけ答えを保存する。条件は保存しない
     return (
       <RoadmapResult
+        key={`shared-${loadId}`}
         scenario={shared.scenario}
         answers={shared.answers}
         onScenarioChange={(patch) =>
           setShared({ ...shared, scenario: applyPatch(shared.scenario, patch) })
         }
         onAnswersChange={(next) => setShared({ ...shared, answers: next })}
+        sharedSave={{
+          hasOwnAnswers: decisions.some((decision) => isDecided(answers, decision.id)),
+          onSave: () => saveAnswers(shared.answers)
+        }}
         notice={
           <p className="mt-6 rounded-md bg-zinc-100 px-3 py-2.5 text-sm leading-relaxed text-zinc-700">
-            相手から届いたロードマップです。年収を使う表示は出していません。この画面で変えた内容は、この端末に保存されません。
+            相手から届いたロードマップです。年収を使う表示は出していません。答えは「この答えを保存する」を押したときだけ、この端末に保存されます。人数や年収などの条件は保存されません。
           </p>
         }
         actions={
@@ -175,6 +185,7 @@ export default function RoadmapPage() {
 
   return (
     <RoadmapResult
+      key={`own-${loadId}`}
       scenario={ownScenario}
       answers={answers}
       onScenarioChange={(patch) => saveProfile({ ...profile, ...patch })}
@@ -211,6 +222,8 @@ type ResultProps = {
   onAnswersChange: (answers: RoadmapAnswers) => void;
   actions: React.ReactNode;
   notice?: React.ReactNode;
+  /** 共有リンクから開いたときだけ渡す */
+  sharedSave?: { hasOwnAnswers: boolean; onSave: () => void };
 };
 
 function RoadmapResult({
@@ -219,7 +232,8 @@ function RoadmapResult({
   onScenarioChange,
   onAnswersChange,
   actions,
-  notice
+  notice,
+  sharedSave
 }: ResultProps) {
   const isParent = scenario.situation === "parent";
   const { offsets, nowYear } = scenario;
@@ -337,6 +351,7 @@ function RoadmapResult({
             dualIncome={scenario.dualIncome}
             answers={answers}
             onAnswersChange={onAnswersChange}
+            sharedSave={sharedSave}
             shareText={shareText}
             shareUrl={() => `${window.location.origin}/roadmap${encodeShare(scenario, answers)}`}
           />
