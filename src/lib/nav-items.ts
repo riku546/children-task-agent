@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Home, ListTodo, MessageCircle } from "lucide-react";
+import { Home, ListTodo, Map as MapIcon, MessageCircle } from "lucide-react";
 
 export type AppNavItem = {
   href: string;
@@ -9,6 +9,7 @@ export type AppNavItem = {
 
 export const appNavItems: AppNavItem[] = [
   { href: "/dashboard", label: "ホーム", icon: Home },
+  { href: "/roadmap", label: "ロードマップ", icon: MapIcon },
   { href: "/tasks", label: "タスク", icon: ListTodo },
   { href: "/chat", label: "チャット", icon: MessageCircle }
 ];

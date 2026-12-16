@@ -128,6 +128,14 @@ export default function HomePage() {
             )}
           </div>
 
+          <Link
+            href="/roadmap"
+            className="mt-4 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-emerald-700 underline-offset-4 hover:underline"
+          >
+            これから子育てを考える方へ：18年のロードマップを見る（登録不要）
+            <ArrowRight size={14} className="shrink-0" />
+          </Link>
+
           {error && <p className="mt-3 text-xs font-semibold text-rose-600">{error}</p>}
 
           <div className="mt-4 flex items-center justify-center gap-6 text-[11px] text-zinc-500 font-mono">
