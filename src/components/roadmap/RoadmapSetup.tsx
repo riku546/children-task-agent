@@ -91,6 +91,9 @@ export function RoadmapSetup({ initial, onSubmit }: Props) {
           { value: 1000, label: "1000万" }
         ]}
       />
+      <p className="-mt-5 text-xs leading-relaxed text-zinc-600">
+        年収は割合の計算に使います。総額は変わりません。
+      </p>
       <ChoiceGroup
         legend="働き方"
         value={draft.dualIncome}
@@ -106,7 +109,7 @@ export function RoadmapSetup({ initial, onSubmit }: Props) {
         </p>
       ) : null}
       <button type="submit" className="button-primary focus-ring min-h-12 w-full text-base">
-        ロードマップを作る
+        費用を見る
       </button>
       <p className="text-xs leading-relaxed text-zinc-600">
         入力した内容はこの端末の中だけに保存され、サーバーには送られません。

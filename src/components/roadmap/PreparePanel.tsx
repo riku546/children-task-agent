@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { DecisionList } from "@/components/roadmap/DecisionList";
+import { FamilyNextStep } from "@/components/roadmap/FamilyNextStep";
 import { formatManYen, formatThousandYen, type PeakPlan } from "@/lib/roadmap-cost";
 import {
   decisionProgress,
@@ -93,19 +94,31 @@ export function PreparePanel(props: Props) {
         <p className="text-lg font-bold text-zinc-950">
           {peakHeadline(props.isParent, plan.yearsToPeak)}
         </p>
-        {plan.monthly ? (
-          <>
-            <p className="mt-1 text-sm leading-relaxed text-zinc-800">
-              山の年に平均より多くかかる分は、
+        <p className="mt-1 text-sm leading-relaxed text-zinc-800">
+          山の1年だけで、平均より
+          <span className="font-bold text-zinc-950">約{formatManYen(plan.peakExtra)}</span>
+          多くかかります。
+          {plan.monthly ? (
+            <>
+              この1年分なら、
               <span className="font-bold text-zinc-950">
                 月 約{formatThousandYen(plan.monthly)}
               </span>
-              ずつで準備できます。
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-600">
-              （山の年の費用 − この期間の1年あたりの平均）÷ 山までの月数。千円単位に丸めています。
-            </p>
-          </>
+              ずつが目安です。
+            </>
+          ) : null}
+        </p>
+        {plan.aboveAverageYears > 1 ? (
+          <p className="mt-1 text-sm leading-relaxed text-zinc-800">
+            平均より多くかかる年は全部で{plan.aboveAverageYears}年あり、合計は約
+            {formatManYen(plan.aboveAverageTotal)}です。
+          </p>
+        ) : null}
+        {plan.monthly ? (
+          <p className="mt-1 text-xs leading-relaxed text-zinc-600">
+            月の目安は（山の年の費用 − この期間の1年あたりの平均）÷
+            山までの月数で、千円単位に丸めています。
+          </p>
         ) : null}
       </div>
       <dl className="divide-y divide-zinc-200 border-y border-zinc-200 text-sm">
@@ -185,6 +198,7 @@ export function PreparePanel(props: Props) {
       <p role="status" className="text-sm text-zinc-700">
         {message}
       </p>
+      {decisionProgress(props.answers, props.dualIncome).decided > 0 ? <FamilyNextStep /> : null}
     </div>
   );
 }

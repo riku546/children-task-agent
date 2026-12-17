@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, CheckCircle2, ChevronRight, MapPin, RotateCcw } from "lucide-react";
+import { ArrowRight, Camera, CheckCircle2, ChevronRight, MapPin, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -16,6 +16,19 @@ const LIFE_STAGE_OPTIONS: { value: LifeStage; label: string }[] = [
   { value: "pregnant", label: "妊娠中" },
   { value: "has_children", label: "子どもがいる" }
 ];
+
+/** 費用の試算（/cost）への入口 */
+function CostLink() {
+  return (
+    <Link
+      href="/cost"
+      className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-emerald-700 underline-offset-4 hover:underline"
+    >
+      費用と分担を見る
+      <ArrowRight size={14} className="shrink-0" />
+    </Link>
+  );
+}
 
 const CHILD_STAGE_OPTIONS: { value: RoadmapStageId; label: string }[] = [
   { value: "age_0", label: "0歳" },
@@ -53,6 +66,7 @@ function InitialSetupForm() {
         <p className="mt-1 text-sm text-stone-600">
           家族の状況を3問だけ教えてください。いまの時期とこれから起きることが分かります。
         </p>
+        <CostLink />
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
@@ -153,7 +167,7 @@ function InitialSetupForm() {
           type="submit"
           className="flex min-h-12 w-full items-center justify-center rounded-xl bg-stone-900 px-5 text-sm font-bold text-white transition hover:bg-stone-800"
         >
-          ロードマップを作る
+          時期を見る
         </button>
       </form>
     </div>
@@ -186,6 +200,7 @@ export default function RoadmapHomePage() {
           <p className="mt-1 text-sm text-stone-600">
             時期をタップして、お金・手続き・届く書類・分担を確認できます
           </p>
+          <CostLink />
         </div>
 
         <div className="flex items-center gap-2">

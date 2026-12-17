@@ -9,21 +9,15 @@ import { PageShell } from "@/components/PageShell";
 import { HomeSectionsSkeleton, Skeleton } from "@/components/Skeleton";
 import { TaskList } from "@/components/TaskList";
 import { fetchJsonWithCache, getCachedData, invalidateCache } from "@/lib/client-cache";
-import { isSameDate } from "@/lib/date";
+import { sortOpenTasks } from "@/lib/task-sections";
 import type { GroupRecord, TaskRecord } from "@/lib/types";
 
+const OVERDUE_LIMIT = 4;
 const TODAY_LIMIT = 4;
 const UPCOMING_LIMIT = 4;
 const DONE_LIMIT = 3;
 
-type SectionId = "today" | "upcoming" | "done";
-
-function compareDueDate(a: TaskRecord, b: TaskRecord) {
-  if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
-  if (a.dueDate) return -1;
-  if (b.dueDate) return 1;
-  return 0;
-}
+type SectionId = "overdue" | "today" | "upcoming" | "done";
 
 function TaskIndexContent() {
   const router = useRouter();
@@ -42,6 +36,7 @@ function TaskIndexContent() {
   const [loading, setLoading] = useState(!cachedTasks);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<SectionId, boolean>>({
+    overdue: false,
     today: false,
     upcoming: false,
     done: false
@@ -153,17 +148,11 @@ function TaskIndexContent() {
     }
   }
 
-  const todayTasks = useMemo(
-    () => tasks.filter((task) => task.status !== "DONE" && isSameDate(task.dueDate, 0)),
-    [tasks]
-  );
-  const upcomingTasks = useMemo(
-    () =>
-      tasks
-        .filter((task) => task.status !== "DONE" && !isSameDate(task.dueDate, 0))
-        .sort(compareDueDate),
-    [tasks]
-  );
+  const sections = useMemo(() => sortOpenTasks(tasks), [tasks]);
+  const overdueTasks = sections.overdue;
+  const todayTasks = sections.today;
+  // 「今後」は明日以降と期日なし。期限切れは一番上の「期限切れ」に出す
+  const upcomingTasks = useMemo(() => [...sections.tomorrow, ...sections.later], [sections]);
   const openTasks = useMemo(() => tasks.filter((task) => task.status !== "DONE"), [tasks]);
   const doneTasks = useMemo(() => tasks.filter((task) => task.status === "DONE"), [tasks]);
 
@@ -200,6 +189,23 @@ function TaskIndexContent() {
         <HomeSectionsSkeleton />
       ) : (
         <div className="mt-6 space-y-6">
+          {overdueTasks.length > 0 ? (
+            <TaskSection
+              id="overdue"
+              title="期限切れ"
+              alert
+              tasks={overdueTasks}
+              limit={OVERDUE_LIMIT}
+              expanded={expanded.overdue}
+              onToggle={toggleSection}
+              emptyText=""
+              currentUserId={currentUser?.id}
+              myMemberIds={myMemberIds}
+              onAssignToMe={assignToMe}
+              onToggleStatus={toggleStatus}
+              actionLoadingId={actionLoadingId}
+            />
+          ) : null}
           <TaskSection
             id="today"
             title="今日"
@@ -253,6 +259,7 @@ function TaskIndexContent() {
 function TaskSection({
   id,
   title,
+  alert = false,
   tasks,
   limit,
   expanded,
@@ -266,6 +273,8 @@ function TaskSection({
 }: {
   id: SectionId;
   title: string;
+  /** 期限切れなど、目立たせる区分 */
+  alert?: boolean;
   tasks: TaskRecord[];
   limit: number;
   expanded: boolean;
@@ -284,8 +293,16 @@ function TaskSection({
     <section>
       <div className="flex items-center justify-between border-b border-zinc-200 pb-2">
         <div className="flex items-baseline gap-2">
-          <h2 className="text-lg font-bold leading-none text-zinc-500">{title}</h2>
-          <span className="font-mono text-xs font-semibold text-zinc-400">({tasks.length})</span>
+          <h2
+            className={`text-lg font-bold leading-none ${alert ? "text-rose-700" : "text-zinc-500"}`}
+          >
+            {title}
+          </h2>
+          <span
+            className={`font-mono text-xs font-semibold ${alert ? "text-rose-700" : "text-zinc-400"}`}
+          >
+            ({tasks.length})
+          </span>
         </div>
       </div>
       <TaskList

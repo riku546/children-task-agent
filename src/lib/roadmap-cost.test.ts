@@ -56,10 +56,27 @@ describe("buildTimeline", () => {
 describe("peakPlan", () => {
   const allPrivate: SchoolChoice = { elementary: "private", junior: "private", high: "private" };
 
-  it("これから・2人・4歳差・全部私立なら、11年後に月 約1万6千円", () => {
+  it("これから・2人・4歳差・全部私立なら、11年後・1年分 約217万円・月 約1万6千円・12年で約1,690万円", () => {
     const plan = peakPlan(buildTimeline([0, 4], allPrivate));
-    assert.deepEqual(plan, { yearsToPeak: 11, monthly: 16_000 });
-    assert.equal(formatThousandYen(plan?.monthly ?? 0), "1万6千円");
+    assert.ok(plan);
+    assert.equal(plan.yearsToPeak, 11);
+    assert.equal(formatManYen(plan.peakExtra), "217万円");
+    assert.equal(plan.monthly, 16_000);
+    assert.equal(formatThousandYen(plan.monthly ?? 0), "1万6千円");
+    assert.equal(plan.aboveAverageYears, 12);
+    assert.equal(formatManYen(plan.aboveAverageTotal), "1,690万円");
+  });
+
+  it("平均より多い年の上乗せの合計は、少ない年の不足の合計と同じになる", () => {
+    const timeline = buildTimeline([0, 3], allPublic);
+    const plan = peakPlan(timeline);
+    assert.ok(plan);
+    const average = sumTotal(timeline) / timeline.length;
+    const below = timeline
+      .filter((item) => item.total <= average)
+      .reduce((sum, item) => sum + average - item.total, 0);
+    assert.ok(Math.abs(plan.aboveAverageTotal - below) < 1);
+    assert.ok(plan.aboveAverageTotal >= plan.peakExtra);
   });
 
   it("（山の年 − 1年あたりの平均）÷ 山までの月数を千円単位に丸める", () => {
@@ -79,7 +96,10 @@ describe("peakPlan", () => {
   it("今年が山なら割り算をしない", () => {
     const timeline = buildTimeline([0], allPublic).filter((item) => item.year >= 17);
     assert.equal(peakYear(timeline)?.year, 17);
-    assert.deepEqual(peakPlan(timeline, 17), { yearsToPeak: 0, monthly: null });
+    const plan = peakPlan(timeline, 17);
+    assert.equal(plan?.yearsToPeak, 0);
+    assert.equal(plan?.monthly, null);
+    assert.ok((plan?.peakExtra ?? 0) > 0);
   });
 
   it("期間がなければ null", () => {
