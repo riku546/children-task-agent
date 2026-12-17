@@ -8,9 +8,9 @@ import { UserNav } from "@/components/UserNav";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Childcare Task Agent | お便りからTODOを自動分解する育児タスクSaaS",
+  title: "Childcare Task Agent | 子育ての18年、2人で先に見ておこう",
   description:
-    "園や学校のお便り・連絡をAIがTODOに自動構造化。きょうだい別レーンとチーム分担で育児負荷を軽減するモダンタスク管理ツール。"
+    "いつ、何が、いくらかかるのか。子育ての18年を先に見て、2人で決めておけます。生まれたら、プリントを撮るだけでTODOになり、家族で分担できます。"
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

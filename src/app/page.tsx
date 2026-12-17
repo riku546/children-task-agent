@@ -80,61 +80,65 @@ export default function HomePage() {
 
           {/* メイン見出し */}
           <h1 className="mt-6 text-3xl font-extrabold tracking-tight text-zinc-950 sm:text-5xl md:text-6xl">
-            お便りをパシャリ。
+            子育ての18年、
             <br />
-            AIがTODO・持ち物を分解し、
-            <br className="hidden sm:inline" />
-            家族でシェア。
+            2人で先に見ておこう。
           </h1>
 
           {/* サブリード文 */}
           <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-zinc-600 sm:text-base">
-            プリントを冷蔵庫に貼る必要も、手作業での転記も不要です。
-            撮影した画像やPDFから提出期日・持ち物・集金を瞬時にタスク化。
-            きょうだい別管理とチーム育児をサポートします。
+            いつ、何が、いくらかかるのか。先に見て、2人で決めておけます。
+            <br className="hidden sm:inline" />
+            生まれたら、プリントを撮るだけでTODOになり、家族で分担できます。
           </p>
 
           {/* CTAボタン群 */}
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            {isLoggedIn ? (
-              <Link href="/dashboard" className="button-primary min-h-10 px-5 text-xs sm:w-auto">
-                <span>ホームを開く</span>
-                <ArrowRight size={14} />
-              </Link>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={loginWithGoogle}
-                  disabled={loading}
-                  className="button-primary min-h-10 px-5 text-xs sm:w-auto"
-                >
-                  {loading ? (
-                    <Loader2 size={14} className="animate-spin text-zinc-400" />
-                  ) : (
-                    <GoogleIcon />
-                  )}
-                  <span>{loading ? "認証中..." : "Googleアカウントで始める"}</span>
-                </button>
+          <div className="mt-8 flex flex-col items-center justify-center gap-3">
+            <Link
+              href="/cost"
+              className="button-primary min-h-12 w-full max-w-xs px-6 text-base sm:w-auto"
+            >
+              <span>費用と分担を見る（登録不要）</span>
+              <ArrowRight size={16} />
+            </Link>
+            <Link
+              href="/roadmap"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-emerald-700 underline-offset-4 hover:underline"
+            >
+              時期ごとのロードマップを見る
+              <ArrowRight size={14} className="shrink-0" />
+            </Link>
 
-                <Link
-                  href="/dashboard"
-                  className="button-secondary min-h-10 px-4 text-xs sm:w-auto"
-                >
-                  <span>デモを試す</span>
+            <div className="flex flex-col items-center justify-center gap-1 sm:flex-row">
+              {isLoggedIn ? (
+                <Link href="/dashboard" className="button-secondary min-h-11 px-4 text-xs">
+                  <span>ホームを開く</span>
                   <ArrowRight size={13} className="text-zinc-400" />
                 </Link>
-              </>
-            )}
-          </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={loginWithGoogle}
+                    disabled={loading}
+                    className="button-secondary min-h-11 px-4 text-xs"
+                  >
+                    {loading ? (
+                      <Loader2 size={14} className="animate-spin text-zinc-400" />
+                    ) : (
+                      <GoogleIcon />
+                    )}
+                    <span>{loading ? "認証中..." : "Googleアカウントで始める"}</span>
+                  </button>
 
-          <Link
-            href="/roadmap"
-            className="mt-4 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-emerald-700 underline-offset-4 hover:underline"
-          >
-            これから子育てを考える方へ：18年のロードマップを見る（登録不要）
-            <ArrowRight size={14} className="shrink-0" />
-          </Link>
+                  <Link href="/dashboard" className="button-secondary min-h-11 px-4 text-xs">
+                    <span>デモを試す</span>
+                    <ArrowRight size={13} className="text-zinc-400" />
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
 
           {error && <p className="mt-3 text-xs font-semibold text-rose-600">{error}</p>}
 
