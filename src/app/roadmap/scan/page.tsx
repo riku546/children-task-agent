@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowLeft, Camera, Check, ImagePlus, Loader2, Sparkles, Tag } from "lucide-react";
+import { ArrowLeft, Camera, Check, ImagePlus, Loader2, LogIn, Sparkles, Tag } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type ChangeEvent, Suspense, useRef, useState } from "react";
+import { type ChangeEvent, Suspense, useEffect, useRef, useState } from "react";
+import { getCachedData } from "@/lib/client-cache";
 import { imageFileSizeError } from "@/lib/image-size";
 import {
   getRoadmapStage,
@@ -72,12 +73,37 @@ function ScanContent() {
     hintStageId || profile.currentStageId || "elementary_1"
   );
   const [drafts, setDrafts] = useState<DraftTodo[]>([]);
+  /** 読み取りはAIを呼ぶため、ログインした人だけが使える */
+  const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (getCachedData<{ user: unknown }>("/api/me")?.user) {
+      setLoggedIn(true);
+      return;
+    }
+    let active = true;
+    fetch("/api/me")
+      .then((response) => {
+        if (active) setLoggedIn(response.ok);
+      })
+      .catch(() => {
+        // 確かめられないときは、読み取りを試したときの応答で判断する
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const loginHref = `/login?next=${encodeURIComponent(
+    `/roadmap/scan${hintStageId ? `?stage=${hintStageId}` : ""}`
+  )}`;
+  const needsLogin = loggedIn === false;
 
   async function runExtraction(payload: { text?: string; imageUrl?: string }) {
     setExtracting(true);
     setError(null);
     try {
-      const response = await fetch("/roadmap/api/extract", {
+      const response = await fetch("/api/roadmap/extract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -87,6 +113,10 @@ function ScanContent() {
           municipality: profile.municipality
         })
       });
+      if (response.status === 401) {
+        setLoggedIn(false);
+        return;
+      }
       const data = await response.json();
       if (!response.ok) {
         setError(data.error || "読み取りに失敗しました");
@@ -363,10 +393,26 @@ function ScanContent() {
           className="hidden"
         />
 
+        {needsLogin ? (
+          <div className="mt-4 rounded-xl bg-white p-4 text-center text-stone-900">
+            <p className="text-sm font-bold">読み取りにはログインが必要です</p>
+            <p className="mt-1 text-xs text-stone-600">
+              プリントの読み取りはAIを使うため、ログインした方だけが使えます。
+            </p>
+            <Link
+              href={loginHref}
+              className="mt-3 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-stone-900 px-5 text-sm font-bold text-white transition hover:bg-stone-800"
+            >
+              <LogIn size={15} />
+              ログインする
+            </Link>
+          </div>
+        ) : null}
+
         <div className="mt-5 flex items-center justify-center gap-4">
           <button
             type="button"
-            disabled={extracting}
+            disabled={extracting || needsLogin}
             onClick={() => fileRef.current?.click()}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-600 bg-stone-800 px-4 text-xs font-semibold text-stone-200 transition hover:bg-stone-700 disabled:opacity-40"
           >
@@ -376,7 +422,7 @@ function ScanContent() {
 
           <button
             type="button"
-            disabled={extracting}
+            disabled={extracting || needsLogin}
             onClick={() => cameraRef.current?.click()}
             aria-label="プリントを撮影する"
             className="grid size-14 place-items-center rounded-full border-4 border-white/30 bg-orange-600 text-white shadow-lg transition hover:bg-orange-500 disabled:opacity-40"
@@ -400,7 +446,7 @@ function ScanContent() {
             <button
               key={sample.label}
               type="button"
-              disabled={extracting}
+              disabled={extracting || needsLogin}
               onClick={() => {
                 setTextInput(sample.text);
                 runExtraction({ text: sample.text });
@@ -422,7 +468,7 @@ function ScanContent() {
         />
         <button
           type="button"
-          disabled={extracting || !textInput.trim()}
+          disabled={extracting || needsLogin || !textInput.trim()}
           onClick={() => runExtraction({ text: textInput })}
           className="mt-2 flex min-h-10 w-full items-center justify-center rounded-xl bg-stone-900 px-4 text-xs font-bold text-white transition hover:bg-stone-800 disabled:opacity-40"
         >
