@@ -101,9 +101,12 @@ export default function LoginPage() {
       </div>
 
       <div className="mt-10 border-t border-zinc-200 pt-4">
-        <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-          <ShieldCheck size={13} className="text-emerald-600" />
-          <span>ZDR準拠（推論後データ即時破棄）</span>
+        <div className="flex items-start gap-1.5 text-xs leading-relaxed text-zinc-500">
+          <ShieldCheck size={13} className="mt-0.5 shrink-0 text-emerald-600" />
+          <div>
+            <p>AIには、データを保存・学習に使わない設定で送ります。</p>
+            <p>読み取った文章とタスクは、家族で使うためにアプリに保存します。</p>
+          </div>
         </div>
       </div>
 

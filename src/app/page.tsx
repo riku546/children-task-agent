@@ -3,7 +3,29 @@
 import { ArrowRight, Layers, Loader2, Lock } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CostChart } from "@/components/roadmap/CostChart";
 import { getCachedData } from "@/lib/client-cache";
+import { buildTimeline, formatManYen, type SchoolChoice, sumTotal } from "@/lib/roadmap-cost";
+
+/** トップの見本。実際の計算と同じ関数で作る */
+const sampleSchools: SchoolChoice = { elementary: "public", junior: "public", high: "public" };
+const sampleTimeline = buildTimeline([0, 3], sampleSchools);
+const sampleTotal = sumTotal(sampleTimeline);
+
+const features = [
+  {
+    title: "先に見る",
+    text: "生まれてから高校卒業まで、いつ何が起き、いくらかかるのかを、登録せずに見られます。"
+  },
+  {
+    title: "2人で決める",
+    text: "育休、急な呼び出し、プリントの用事をだれが受け持つか。答えをリンクで相手に送って話せます。"
+  },
+  {
+    title: "生まれたら分担する",
+    text: "届いたプリントを撮ると、提出物や持ち物がTODOになり、家族で担当を決められます。"
+  }
+];
 
 function GoogleIcon() {
   return (
@@ -73,9 +95,9 @@ export default function HomePage() {
           {/* バッジ */}
           <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs text-zinc-600">
             <span className="flex size-1.5 rounded-full bg-emerald-500" />
-            <span className="font-medium text-zinc-900">v0.2 Beta</span>
+            <span className="font-medium text-zinc-900">β版</span>
             <span className="text-zinc-300">/</span>
-            <span>マルチモーダルAIによるお便り自動構造化</span>
+            <span>子育ての費用・時期・分担</span>
           </div>
 
           {/* メイン見出し */}
@@ -142,118 +164,110 @@ export default function HomePage() {
 
           {error && <p className="mt-3 text-xs font-semibold text-rose-600">{error}</p>}
 
-          <div className="mt-4 flex items-center justify-center gap-6 text-[11px] text-zinc-500 font-mono">
-            <span>ZDR準拠（データ即時破棄）</span>
-            <span>•</span>
-            <span>無料・登録不要デモあり</span>
+          <p className="mt-4 text-xs text-zinc-500">費用と分担は、登録しなくても見られます。</p>
+        </div>
+      </section>
+
+      {/* 費用の見本 */}
+      <section className="border-b border-zinc-200 bg-white px-4 py-14 sm:px-6 md:py-16">
+        <div className="mx-auto max-w-2xl">
+          <h2 className="text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
+            いくらかかるのか、年ごとに見られます
+          </h2>
+          <p className="mt-2 text-sm text-zinc-600">例：子ども2人・3歳差・公立</p>
+          <p className="mt-3 text-sm text-zinc-700">
+            生まれてから高校卒業までに
+            <span className="ml-1 text-2xl font-extrabold text-zinc-950">
+              約{formatManYen(sampleTotal)}
+            </span>
+          </p>
+          <div className="mt-4">
+            <CostChart timeline={sampleTimeline} nowYear={null} />
           </div>
+          <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+            全国平均から計算した目安です。預貯金・保険、住宅費、大学の費用は含みません。
+          </p>
+          <Link
+            href="/cost"
+            className="mt-4 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-emerald-700 underline-offset-4 hover:underline"
+          >
+            うちの条件で見る
+            <ArrowRight size={14} className="shrink-0" />
+          </Link>
+        </div>
+      </section>
 
-          {/* インラインUIプレビュー（浮いたカードではなく、1本のボーダー枠内に収まる） */}
-          <div className="mt-12 border border-zinc-200 bg-zinc-50/50 text-left">
-            <div className="flex items-center justify-between border-b border-zinc-200 px-3 py-1.5 text-[11px] font-mono text-zinc-500 bg-white">
-              <span>app.childcare-task.agent / inbox</span>
-              <span>⌘K</span>
-            </div>
-
-            <div className="divide-y divide-zinc-200 bg-white">
-              <div className="flex items-center justify-between p-3 text-xs">
-                <div className="flex items-center gap-2.5 truncate">
-                  <span className="size-3.5 rounded border border-zinc-300 shrink-0" />
-                  <span className="font-medium text-zinc-900 truncate">
-                    遠足用のお弁当と水筒の準備
-                  </span>
-                  <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600">
-                    太郎（小1）
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 text-[11px] font-mono text-zinc-500 shrink-0">
-                  <span>5/15 期限</span>
-                  <span className="font-sans font-medium text-zinc-700">担当: パパ</span>
-                </div>
+      {/* タスクの見本 */}
+      <section className="border-b border-zinc-200 bg-zinc-50/50 px-4 py-14 sm:px-6 md:py-16">
+        <div className="mx-auto max-w-2xl">
+          <h2 className="text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
+            生まれたら、プリントがTODOになります
+          </h2>
+          <p className="mt-2 text-sm text-zinc-600">例：届いたプリントから作ったタスク</p>
+          <div className="mt-5 divide-y divide-zinc-200 border border-zinc-200 bg-white text-left">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="size-3.5 shrink-0 rounded border border-zinc-300" />
+                <span className="truncate font-medium text-zinc-900">
+                  遠足用のお弁当と水筒の準備
+                </span>
+                <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600">
+                  太郎（小1）
+                </span>
               </div>
-
-              <div className="flex items-center justify-between p-3 text-xs">
-                <div className="flex items-center gap-2.5 truncate">
-                  <span className="size-3.5 rounded border border-zinc-300 shrink-0" />
-                  <span className="font-medium text-zinc-900 truncate">
-                    集金袋（教材費 ¥2,400）の提出
-                  </span>
-                  <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600">
-                    花子（年少）
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 text-[11px] font-mono text-zinc-500 shrink-0">
-                  <span>5/18 期限</span>
-                  <span className="font-sans font-medium text-amber-600">担当未定</span>
-                </div>
+              <div className="flex shrink-0 items-center gap-3 text-[11px] text-zinc-500">
+                <span>5/15 期限</span>
+                <span className="font-medium text-zinc-700">担当: パパ</span>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="size-3.5 shrink-0 rounded border border-zinc-300" />
+                <span className="truncate font-medium text-zinc-900">
+                  集金袋（教材費 ¥2,400）の提出
+                </span>
+                <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600">
+                  花子（年少）
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-3 text-[11px] text-zinc-500">
+                <span>5/18 期限</span>
+                <span className="font-medium text-amber-600">担当未定</span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3つのコア機能（カードではなく、1本のボーダーで美しく分割されたマトリクス） */}
-      <section className="border-b border-zinc-200 bg-white px-4 py-16 sm:px-6 md:py-20">
+      {/* できること */}
+      <section className="border-b border-zinc-200 bg-white px-4 py-14 sm:px-6 md:py-16">
         <div className="mx-auto max-w-4xl">
-          <div className="text-center">
-            <p className="text-xs font-mono uppercase tracking-wider text-zinc-400">
-              Core Capabilities
-            </p>
-            <h2 className="mt-2 text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
-              育児のタスク管理を、モダンSaaSの体験に
-            </h2>
-          </div>
-
-          <div className="mt-12 border-t border-b border-zinc-200 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200 grid sm:grid-cols-3">
-            {/* 01 */}
-            <div className="py-6 sm:px-6 first:pl-0 last:pr-0">
-              <span className="font-mono text-[11px] text-zinc-400">01 / INGESTION</span>
-              <h3 className="mt-1.5 text-xs font-bold text-zinc-900">マルチモーダル高速スキャン</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
-                写真、PDF、音声に対応。Gemini
-                VLMがお便りの文脈を解析し、日付・持ち物・集金を正確に抽出。
-              </p>
-            </div>
-
-            {/* 02 */}
-            <div className="py-6 sm:px-6">
-              <span className="font-mono text-[11px] text-zinc-400">02 / MULTI-CHILD</span>
-              <h3 className="mt-1.5 text-xs font-bold text-zinc-900">きょうだい別マルチレーン</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
-                お子さんごとにレーンを分離。誰の提出物かを明確にし、同日行事の重複や親の仕事との衝突を検知。
-              </p>
-            </div>
-
-            {/* 03 */}
-            <div className="py-6 sm:px-6 last:pr-0">
-              <span className="font-mono text-[11px] text-zinc-400">03 / TEAM WORKLOAD</span>
-              <h3 className="mt-1.5 text-xs font-bold text-zinc-900">
-                ワークロード可視化と引き受け
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
-                「私がやる」ワンタップ分担と、家族のタスク比率メーター。特定の人への育児負荷の偏りを防止。
-              </p>
-            </div>
-          </div>
+          <h2 className="text-center text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
+            できること
+          </h2>
+          <ol className="mt-8 grid divide-y divide-zinc-200 border-y border-zinc-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            {features.map((feature, index) => (
+              <li key={feature.title} className="py-6 sm:px-6 sm:first:pl-0 sm:last:pr-0">
+                <span className="text-xs font-semibold text-emerald-700">{index + 1}</span>
+                <h3 className="mt-1 text-sm font-bold text-zinc-900">{feature.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-zinc-600">{feature.text}</p>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
-      {/* プライバシーセクション（インライン） */}
+      {/* データの扱い */}
       <section className="border-b border-zinc-200 bg-zinc-50/50 px-4 py-12 sm:px-6">
-        <div className="mx-auto flex max-w-4xl flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
-          <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-zinc-400">Security</p>
-            <h3 className="mt-1 text-sm font-bold text-zinc-900">
-              Zero Data Retention（データ学習なし）
-            </h3>
-            <p className="mt-1 text-xs text-zinc-500 max-w-xl">
-              お子さんの名前やお便りデータは、AI推論完了後に即座に破棄されます。モデルの学習には一切使用されません。
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1.5 border border-zinc-200 bg-white px-2.5 py-1 font-mono text-[11px] text-zinc-600 shrink-0">
-            <Lock size={11} className="text-emerald-600" />
-            ZDR Compliant
-          </span>
+        <div className="mx-auto max-w-4xl">
+          <h2 className="flex items-center gap-1.5 text-sm font-bold text-zinc-900">
+            <Lock size={14} className="text-emerald-600" />
+            データの扱い
+          </h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-zinc-600">
+            <li>AIには、データを保存・学習に使わない設定で送ります。</li>
+            <li>読み取った文章とタスクは、家族で使うためにアプリに保存します。</li>
+          </ul>
         </div>
       </section>
 

@@ -86,23 +86,39 @@ export function sumTotal(timeline: TimelineYear[]): number {
 export type PeakPlan = {
   /** いまから山の年までの年数。0 なら今年が山 */
   yearsToPeak: number;
-  /** 山の年に平均より多くかかる分を、山までに毎月準備する額（千円単位）。今年が山なら null */
+  /** 山の1年に、表示期間の1年あたりの平均より多くかかる額（円） */
+  peakExtra: number;
+  /** 山の1年分の上乗せを、山までに毎月準備する額（千円単位）。今年が山なら null */
   monthly: number | null;
+  /** 平均より多くかかる年の数 */
+  aboveAverageYears: number;
+  /** 平均より多くかかる年の、平均を超えた分の合計（円） */
+  aboveAverageTotal: number;
 };
 
 /**
  * 費用の山に向けた準備の目安。
- * （山の年の費用 − 表示期間の1年あたりの平均）÷ 山までの月数 を千円単位に丸める。
+ * monthly は山の1年分だけの計算で、（山の年の費用 − 表示期間の1年あたりの平均）÷ 山までの月数 を千円単位に丸める。
+ * 平均より多くかかる年はほかにもあるので、その年数と合計も返す。
  * fromYear は「いま」が1人目の誕生から何年目か。これからの家庭は 0（生まれた年から数える）。
  */
 export function peakPlan(timeline: TimelineYear[], fromYear = 0): PeakPlan | null {
   const peak = peakYear(timeline);
   if (!peak) return null;
-  const yearsToPeak = Math.max(0, peak.year - fromYear);
-  if (yearsToPeak === 0) return { yearsToPeak, monthly: null };
   const average = sumTotal(timeline) / timeline.length;
-  const extra = Math.max(0, peak.total - average);
-  return { yearsToPeak, monthly: Math.round(extra / (yearsToPeak * 12) / 1_000) * 1_000 };
+  const peakExtra = Math.max(0, peak.total - average);
+  const above = timeline.filter((item) => item.total > average);
+  const aboveAverageTotal = above.reduce((sum, item) => sum + item.total - average, 0);
+  const yearsToPeak = Math.max(0, peak.year - fromYear);
+  const monthly =
+    yearsToPeak === 0 ? null : Math.round(peakExtra / (yearsToPeak * 12) / 1_000) * 1_000;
+  return {
+    yearsToPeak,
+    peakExtra,
+    monthly,
+    aboveAverageYears: above.length,
+    aboveAverageTotal
+  };
 }
 
 /**

@@ -7,10 +7,11 @@ import { PageShell } from "@/components/PageShell";
 import { Skeleton, TaskRowsSkeleton } from "@/components/Skeleton";
 import { TaskList } from "@/components/TaskList";
 import { fetchJsonWithCache, getCachedData, invalidateCache } from "@/lib/client-cache";
-import { isSameDate } from "@/lib/date";
+import { sortOpenTasks } from "@/lib/task-sections";
 import type { GroupRecord, TaskRecord } from "@/lib/types";
 
-const HOME_TODAY_PREVIEW = 2;
+/** ホームに出すのは各区分3件まで。残りはタスク画面で見る */
+const HOME_SECTION_PREVIEW = 3;
 
 function DashboardContent() {
   const cachedTasks = getCachedData<{ tasks: TaskRecord[] }>("/api/tasks");
@@ -31,10 +32,12 @@ function DashboardContent() {
     );
   }, [groups, currentUser]);
 
-  const todayTasks = useMemo(
-    () => tasks.filter((task) => task.status !== "DONE" && isSameDate(task.dueDate, 0)),
-    [tasks]
-  );
+  const sections = useMemo(() => sortOpenTasks(tasks), [tasks]);
+  const homeSections = [
+    { id: "overdue", title: "期限切れ", tasks: sections.overdue, alert: true },
+    { id: "today", title: "今日", tasks: sections.today, alert: false },
+    { id: "tomorrow", title: "明日", tasks: sections.tomorrow, alert: false }
+  ].filter((section) => section.tasks.length > 0);
 
   async function load(force = false) {
     if (!force) {
@@ -116,22 +119,49 @@ function DashboardContent() {
 
       <div className="mt-8 space-y-10">
         <section>
-          <h2 className="text-lg font-bold leading-none text-zinc-500">今日のタスク</h2>
+          <h2 className="text-lg font-bold leading-none text-zinc-500">やること</h2>
           {loading ? (
             <div className="mt-3">
-              <TaskRowsSkeleton rows={HOME_TODAY_PREVIEW} />
+              <TaskRowsSkeleton rows={HOME_SECTION_PREVIEW} />
             </div>
           ) : (
             <>
-              <p className="mt-3 text-sm text-zinc-600">未完了 {todayTasks.length}件</p>
-              <TaskList
-                tasks={todayTasks.slice(0, HOME_TODAY_PREVIEW)}
-                emptyText="今日のタスクはありません"
-                currentUserId={currentUser?.id}
-                myMemberIds={myMemberIds}
-                onAssignToMe={assignToMe}
-                onToggleStatus={toggleStatus}
-              />
+              {homeSections.length === 0 ? (
+                <p className="mt-3 text-sm text-zinc-600">今日・明日のタスクはありません</p>
+              ) : (
+                <div className="mt-4 space-y-6">
+                  {homeSections.map((section) => {
+                    const hidden = section.tasks.length - HOME_SECTION_PREVIEW;
+                    return (
+                      <div key={section.id}>
+                        <h3
+                          className={`flex items-baseline gap-2 text-sm font-bold ${
+                            section.alert ? "text-rose-700" : "text-zinc-800"
+                          }`}
+                        >
+                          {section.title}
+                          <span className="font-mono text-xs font-semibold">
+                            {section.tasks.length}件
+                          </span>
+                        </h3>
+                        <TaskList
+                          tasks={section.tasks.slice(0, HOME_SECTION_PREVIEW)}
+                          emptyText=""
+                          currentUserId={currentUser?.id}
+                          myMemberIds={myMemberIds}
+                          onAssignToMe={assignToMe}
+                          onToggleStatus={toggleStatus}
+                        />
+                        {hidden > 0 ? (
+                          <p className="mt-1 text-xs text-zinc-600">
+                            ほか {hidden}件は「タスクを見る」から
+                          </p>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               <Link
                 href="/tasks"
                 className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-zinc-800 underline-offset-2 hover:underline"

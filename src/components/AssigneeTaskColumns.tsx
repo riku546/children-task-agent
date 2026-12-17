@@ -282,7 +282,7 @@ function TaskRow({
           </select>
         </div>
 
-        {!isAssignedToMe && currentMember ? (
+        {!isAssignedToMe && currentMember && !isDone ? (
           <button
             type="button"
             onClick={onAssignToMe}
