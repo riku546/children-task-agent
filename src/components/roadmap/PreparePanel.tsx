@@ -71,7 +71,7 @@ export function PreparePanel(props: Props) {
     const url = props.shareUrl();
     try {
       if (navigator.share) {
-        await navigator.share({ title: "子育てロードマップ", text, url });
+        await navigator.share({ title: "費用と分担", text, url });
         return;
       }
       await navigator.clipboard.writeText(`${text}\n${url}`);

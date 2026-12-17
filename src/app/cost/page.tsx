@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
@@ -166,8 +168,8 @@ export default function RoadmapPage() {
     return (
       <PageShell width="narrow">
         <PageHeader
-          title="子育てロードマップ"
-          description="いつ、何が、いくらかかるのか。生まれてから高校卒業までを先に見てみましょう。"
+          title="費用と分担"
+          description="いつ、何が、いくらかかるのか。生まれてから高校卒業までを先に見て、2人で分担を決めておきましょう。"
         />
         {view === "setup" ? (
           <RoadmapSetup
@@ -266,7 +268,7 @@ function RoadmapResult({
   if (!peak) {
     return (
       <PageShell width="narrow">
-        <PageHeader title="うちの18年" actions={actions} />
+        <PageHeader title="費用と分担" actions={actions} />
         <p className="mt-6 text-sm text-zinc-700">
           このロードマップは高校卒業までが対象です。お子さんの誕生日を確認してください。
         </p>
@@ -278,12 +280,12 @@ function RoadmapResult({
   const period = isParent ? "これから高校卒業まで" : "生まれてから高校卒業まで";
   const plan = peakPlan(upcoming, nowYear ?? 0);
   const income = scenario.incomeMan === null ? "" : `世帯年収${scenario.incomeMan}万円・`;
-  const shareText = `子育てロードマップで見てみたよ。\n子ども${offsets.length}人で、${period}に約${formatManYen(total)}（預貯金は別）。一番かかる年は約${formatManYen(peak.total)}。`;
+  const shareText = `「費用と分担」で見てみたよ。\n子ども${offsets.length}人で、${period}に約${formatManYen(total)}（預貯金は別）。一番かかる年は約${formatManYen(peak.total)}。`;
 
   return (
     <PageShell width="narrow">
       <PageHeader
-        title="うちの18年"
+        title="費用と分担"
         description={`子ども${offsets.length}人・${income}${scenario.dualIncome ? "共働き" : "働き手は1人"}`}
         actions={actions}
       />
@@ -331,6 +333,13 @@ function RoadmapResult({
         <p className="mt-2 text-sm text-zinc-600">
           金額は子ども1人あたりの1年分です。時期を開くと、手続きや分担も見られます。
         </p>
+        <Link
+          href="/roadmap"
+          className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-emerald-700 underline-offset-4 hover:underline"
+        >
+          時期ごとのロードマップを見る
+          <ArrowRight size={14} className="shrink-0" />
+        </Link>
         <StageList
           schools={scenario.schools}
           dualIncome={scenario.dualIncome}
@@ -353,7 +362,7 @@ function RoadmapResult({
             onAnswersChange={onAnswersChange}
             sharedSave={sharedSave}
             shareText={shareText}
-            shareUrl={() => `${window.location.origin}/roadmap${encodeShare(scenario, answers)}`}
+            shareUrl={() => `${window.location.origin}/cost${encodeShare(scenario, answers)}`}
           />
         ) : null}
       </section>

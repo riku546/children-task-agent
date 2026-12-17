@@ -95,11 +95,18 @@ export default function HomePage() {
           {/* CTAボタン群 */}
           <div className="mt-8 flex flex-col items-center justify-center gap-3">
             <Link
-              href="/roadmap"
+              href="/cost"
               className="button-primary min-h-12 w-full max-w-xs px-6 text-base sm:w-auto"
             >
-              <span>ロードマップを見る（登録不要）</span>
+              <span>費用と分担を見る（登録不要）</span>
               <ArrowRight size={16} />
+            </Link>
+            <Link
+              href="/roadmap"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-emerald-700 underline-offset-4 hover:underline"
+            >
+              時期ごとのロードマップを見る
+              <ArrowRight size={14} className="shrink-0" />
             </Link>
 
             <div className="flex flex-col items-center justify-center gap-1 sm:flex-row">
